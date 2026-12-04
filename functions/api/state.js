@@ -1,21 +1,6 @@
-// Single-owner access via Cloudflare Access JWT, verified against the team JWKS.
+import {identity} from './auth.js';
 const headers={'Content-Type':'application/json','Cache-Control':'no-store'};
 const reply=(v,status=200)=>new Response(JSON.stringify(v),{status,headers});
-const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
-async function identity(request,env){
- if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!env.OWNER_SUB)return null;
- const token=request.headers.get('Cf-Access-Jwt-Assertion');if(!token)return null;
- try{
- const parts=token.split('.');if(parts.length!==3)return null;
- const [h,p,s]=parts,head=JSON.parse(new TextDecoder().decode(decode(h))),claims=JSON.parse(new TextDecoder().decode(decode(p)));
- const issuer='https://'+env.ACCESS_TEAM_DOMAIN;
- if(head.alg!=='RS256'||claims.iss!==issuer||!Array.isArray(claims.aud)||!claims.aud.includes(env.ACCESS_AUD)||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||claims.sub!==env.OWNER_SUB)return null;
- const res=await fetch(issuer+'/cdn-cgi/access/certs');if(!res.ok)return null;
- const jwk=(await res.json()).keys.find(k=>k.kid===head.kid);if(!jwk)return null;
- const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
- return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(s),new TextEncoder().encode(h+'.'+p))?claims.sub:null;
- }catch{return null}
-}
 export async function onRequest({request,env}){
  const owner=await identity(request,env);if(!owner)return reply({error:'Unauthorized'},401);
  if(request.method==='GET'){const row=await env.DB.prepare('SELECT payload, revision FROM collection_state WHERE owner=?').bind(owner).first();return reply(row?{state:JSON.parse(row.payload),revision:row.revision}:{state:null,revision:0})}

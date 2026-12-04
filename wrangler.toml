@@ -1,0 +1,8 @@
+name = "poke-archive"
+compatibility_date = "2026-12-03"
+pages_build_output_dir = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "poke-archive"
+database_id = "5640b3a4-547e-4659-b503-7e7367332438"

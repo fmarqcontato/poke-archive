@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS collection_state (
+ owner TEXT PRIMARY KEY,
+ payload TEXT NOT NULL CHECK(json_valid(payload)),
+ revision INTEGER NOT NULL DEFAULT 1,
+ updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

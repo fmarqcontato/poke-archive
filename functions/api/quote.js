@@ -26,6 +26,12 @@ export async function onRequest({request,env}){
  const j=await b.json();const balance=j.data??j;
  if(!b.ok||!Number.isFinite(balance.remaining)||balance.remaining<4)return reply({error:'Saldo insuficiente ou indisponível'},402);
  const day=new Date().toISOString().slice(0,10);
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS reef_attempts (card_key TEXT PRIMARY KEY, attempted_at INTEGER NOT NULL)').run();
+ const key=JSON.stringify([u.searchParams.get('card'),card.set,card.lang,card.condition,card.variant]);
+ const now=Date.now();
+ const attempt=await env.DB.prepare('INSERT INTO reef_attempts(card_key,attempted_at) VALUES (?,?) ON CONFLICT(card_key) DO UPDATE SET attempted_at=excluded.attempted_at WHERE reef_attempts.attempted_at<=?').bind(key,now,now-7*86400000).run();
+ if(!attempt.meta.changes)return reply({error:'Carta já consultada nos últimos sete dias'},429);
+
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS reef_budget (day TEXT PRIMARY KEY, calls INTEGER NOT NULL)').run();
  const lock=await env.DB.prepare('INSERT INTO reef_budget(day,calls) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET calls=calls+1 WHERE calls<10').bind(day).run();
  if(!lock.meta.changes)return reply({error:'Limite diário atingido'},429);

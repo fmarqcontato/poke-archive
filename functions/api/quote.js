@@ -3,6 +3,7 @@ import {selectOffer} from '../../lib/reef-offer.js';
 const reply=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 export async function onRequest({request,env}){
  if(!await identity(request,env))return reply({error:'Unauthorized'},401);
+ if(request.method==='GET'&&new URL(request.url).searchParams.get('diagnostic')==='1')return reply({version:'reef-diagnostic-1',reefKey:typeof env.REEF_API_KEY==='string'&&env.REEF_API_KEY.trim().length>0,ownerPassword:!!env.OWNER_PASSWORD,sessionSecret:!!env.SESSION_SECRET,database:!!env.DB,liveEnabled:env.REEF_QUOTES_ENABLED==='true'});
  if(!env.REEF_API_KEY)return reply({error:'Chave não configurada'},503);
  const headers={'x-api-key':env.REEF_API_KEY,'content-type':'application/json'};
  try{
